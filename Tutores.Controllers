@@ -1,0 +1,88 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Identity.Client;
+using Microsoft.IdentityModel.Tokens;
+using PetSystem.Models;
+
+namespace PetSystem.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class TutoresController : ControllerBase
+    {
+        private static List<Tutor> _tutores = new List<Tutor>();
+
+        // 1. Criando "R" do CRUD - Listar todos os Tutores
+        [HttpGet]
+        public IActionResult ObterTodos()
+        {
+            return Ok(_tutores); // Retorna a lista (vazia ou preenchida)
+        }
+
+        // 2. O "C" do CRUD (create) - cadastra um novo tutor
+        [HttpPost] // Corrigido para HttpPost para o Swagger não dar erro 500
+        public IActionResult Cadastrar([FromBody] Tutor novoTutor)
+        {
+            // Validação simples: se o nome vier em branco, rejeitar
+            if (string.IsNullOrEmpty(novoTutor.Nome))
+            {
+                return BadRequest("O nome do tutor é obrigatório!");
+            }
+
+            // Cria um ID automático fake na memoria
+            novoTutor.IdTutor = _tutores.Count + 1;
+
+            // Salva na nossa lista temporaria
+            _tutores.Add(novoTutor);
+
+            // Retorna status 201 criado com sucesso e mostra o objeto que foi criado
+            return CreatedAtAction(nameof(ObterTodos), new { id = novoTutor.IdTutor }, novoTutor);
+        }
+            //<summary>
+            //MÉTODO PUT: reponsável por ATUALIZAR os dados de um Tutor existente
+            //Rota: PUT api/controller/{id}
+            //</summary>
+            [HttpPut("{id}")]
+        public IActionResult AtualizarTutor (int id, [FromBody] Tutor novoTutor)
+            {
+                //1. PASSO: buscar tutor original na lista de tutores pelo ID
+                var tutorExistente = _tutores.FirstOrDefault(t => t.IdTutor == id);
+                
+                //2. PASSO: SE o ID não existir, retorna 404 not found.
+                if (tutorExistente == null)
+                {
+                    return NotFound(new { mensagem = $"Tutor com o ID {id} não foi encontrado para atualizaçao." });
+                }
+
+                //3. PASSO: Atualizar os campos do Tutor antigo com os novos dados recebidos
+                tutorExistente.Nome = novoTutor.Nome;
+                tutorExistente.CPF = novoTutor.CPF;
+                tutorExistente.Telefone = novoTutor.Telefone;
+                
+                //4. PASSO: retorna 204 NoContent (sucesso sem conteudo retornado)
+                return NoContent();
+
+            }
+
+            //<summary>
+            //MÉTODO DELETE: reponsavel por EXCLUIR um tutor do sistema
+            //ROTA: DELETE api/tutores/{id}
+            [HttpDelete("{id}")]
+            public IActionResult DeletarTutores(int id)
+            {
+                //1. PASSO: Buscar o tutor para ter certeza de que ele existe antes de delatar
+                var tutoresExistente = _tutores.FirstOrDefault(t => t.IdTutor == id);
+                
+                //2. PASSO: SE existir, barramos o erro aqui
+                if (tutoresExistente == null)
+                {
+                    return NotFound(new { mensagem = $"Não foi possivel deletar. Tutor com o ID {id} não existe." });
+                }
+
+                //3. PASSO: REMOVE o tutor da lista em memoria
+                _tutores.Remove(tutoresExistente);
+               
+                //4. PASSO Retorna o status 204 NoContent
+                return NoContent();
+            }
+        }
+    }
