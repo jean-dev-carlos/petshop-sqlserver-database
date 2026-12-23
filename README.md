@@ -1,44 +1,45 @@
-PetSystemDB - Sistema de Gerenciamento para Clínicas Veterinárias e PetShops
-Este projeto consiste na modelagem e desenvolvimento da camada de persistência e backend de um sistema robusto para gestão de clínicas veterinárias e petshops. O objetivo principal é gerenciar com eficiência o fluxo de clientes (tutores), pacientes (pets) e o controle da agenda de serviços.
+# PetSystem
 
-🚀 Tecnologias Utilizadas
-Banco de Dados: SQL Server
+Agenda de uma clínica veterinária com cadastro de tutores e pacientes. Uma pessoa pode ser responsável por vários animais. A recepção consulta o dia, registra uma reserva e acompanha o atendimento até a conclusão ou o cancelamento.
 
-Linguagem Backend: C# (.NET) — Em desenvolvimento
+![Agenda da clínica](agenda.png)
 
-IDE: SQL Server Management Studio (SSMS) & Visual Studio Community
+## Execução local
 
-🧠 Arquitetura e Modelagem do Banco de Dados
-A fundação do sistema foi estruturada no SQL Server utilizando boas práticas de modelagem relacional, garantindo integridade e performance dos dados.
+Instale o SDK .NET 8 e rode na raiz do repositório. Abra [a agenda](http://localhost:5212).
 
-Componentes Principais:
-Relacionamento 1:N (Um para Muitos): Um tutor pode possuir múltiplos pets cadastrados, vinculados via Chave Estrangeira (FOREIGN KEY), o que evita a redundância de dados.
+```sh
+dotnet run --project PetSystem --urls http://localhost:5212
+```
 
-Tabela de Agendamentos (Coração do Sistema): Uma tabela central que cruza as informações de Pets e Serviços com controle de data/hora e status dinâmico.
+O ASP.NET Core serve o frontend em HTML, CSS e JavaScript e a API. O Entity Framework Core cria o SQLite local e os exemplos na primeira execução. Para começar vazio, acrescente `--Demo=false` no primeiro uso. As datas dos exemplos são definidas na criação do banco. Em dias vazios, use o botão que leva ao último dia com atendimentos.
 
-Integridade de Dados: Uso de restrições nativas como NOT NULL, UNIQUE para controle de CPFs, e cláusulas CHECK para validação de campos.
+O arquivo original `database` documenta a modelagem em SQL Server e contém comandos DROP TABLE. Ele não é executado pela aplicação. A versão de demonstração usa CPF opcional, serviço como texto e um único calendário. O esquema usa EnsureCreated, sem migrações incrementais.
 
-⚡ Recursos Avançados Implementados:
-Stored Procedures: Criação da procedure sp_AgendaDoDia para otimizar o tempo de resposta do sistema ao gerar o relatório diário de atendimentos para a equipe médica.
+## Roteiro de demonstração
 
-Consultas Avançadas: Uso de múltiplos INNER JOINs para consolidação e cruzamento de relatórios gerenciais.
+1. Crie um tutor com telefone fictício e cadastre um paciente vinculado a ele.
+2. Reserve uma consulta e tente marcar outro paciente na mesma data e hora.
+3. Abra a primeira reserva, cancele e reutilize a vaga. Conclua a nova consulta e filtre por status.
 
-🛠️ Como Executar o Script SQL
-Abra o SQL Server Management Studio (SSMS).
+## Integridade e testes
 
-Crie um novo banco de dados ou execute o arquivo 01_estrutura_e_dados_iniciais.sql.
+A agenda aceita um atendimento por intervalo de 30 minutos das 8h às 17h30, em horário de Brasília. O índice único de dia e hora exclui reservas canceladas. O PATCH em `/api/agenda/{id}` só altera atendimentos agendados. Chaves estrangeiras preservam os vínculos entre histórico, pacientes e tutores.
 
-Para testar a listagem automática da agenda, execute o comando:
+Para testar, inicie outra instância com um **arquivo novo a cada execução**. O teste grava dados em uma data fixa. Em outro terminal, rode `node test.mjs` com Node 20 ou superior para validar vínculos, horários e mudanças de status.
 
-SQL
-EXEC sp_AgendaDoDia;
-📅 Próximos Passos (Roadmap)
-[x] Modelagem do Banco de Dados Relacional (SQL Server)
+```sh
+dotnet run --project PetSystem --urls http://127.0.0.1:5312 --ConnectionStrings:Default="Data Source=teste.db;Foreign Keys=True"
+```
 
-[x] Criação de massa de dados para testes (INSERTs)
+## Limites
 
-[x] Implementação de Stored Procedure para a agenda do dia
+Uso privado com dados fictícios. O sistema não tem autenticação, perfis de acesso ou prontuário. A agenda permite lançamentos retroativos. Para uma clínica com vários profissionais, inclua o profissional no índice da agenda e defina a duração de cada serviço.
 
-[ ] Desenvolvimento das classes de Entidade em C# (Backend)
-
-[ ] Conexão do C# com o SQL Server (Camada de Acesso a Dado
+Fonte Manrope e ícones Lucide com licenças em wwwroot. Fotos de demonstração do Unsplash.
+- https://images.unsplash.com/photo-1513360371669-4adf3dd7dff8
+- https://images.unsplash.com/photo-1537151625747-768eb6cf92b2
+- https://images.unsplash.com/photo-1552053831-71594a27632d
+- https://images.unsplash.com/photo-1558788353-f76d92427f16
+- https://images.unsplash.com/photo-1573865526739-10659fec78a5
+- https://images.unsplash.com/photo-1583511655857-d19b40a7a54e
