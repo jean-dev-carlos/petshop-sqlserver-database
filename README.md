@@ -1,44 +1,81 @@
-PetSystemDB - Sistema de Gerenciamento para Clínicas Veterinárias e PetShops
-Este projeto consiste na modelagem e desenvolvimento da camada de persistência e backend de um sistema robusto para gestão de clínicas veterinárias e petshops. O objetivo principal é gerenciar com eficiência o fluxo de clientes (tutores), pacientes (pets) e o controle da agenda de serviços.
+# PetSystem
 
-🚀 Tecnologias Utilizadas
-Banco de Dados: SQL Server
+Agenda de uma clínica veterinária com cadastro de tutores e pacientes. Uma pessoa pode ser responsável por vários animais. A recepção consulta o dia, registra uma reserva e acompanha o atendimento até a conclusão ou o cancelamento.
 
-Linguagem Backend: C# (.NET) — Em desenvolvimento
+[Demonstração em vídeo · 37 s](docs/demo.mp4) · [Telas](#telas) · [API](docs/API.md) · [Testes](#testes)
 
-IDE: SQL Server Management Studio (SSMS) & Visual Studio Community
+![Agenda da clínica](agenda.png)
 
-🧠 Arquitetura e Modelagem do Banco de Dados
-A fundação do sistema foi estruturada no SQL Server utilizando boas práticas de modelagem relacional, garantindo integridade e performance dos dados.
+## Execução local
 
-Componentes Principais:
-Relacionamento 1:N (Um para Muitos): Um tutor pode possuir múltiplos pets cadastrados, vinculados via Chave Estrangeira (FOREIGN KEY), o que evita a redundância de dados.
+Instale o SDK .NET 8 e rode na raiz do repositório. Abra [a agenda](http://localhost:5212).
 
-Tabela de Agendamentos (Coração do Sistema): Uma tabela central que cruza as informações de Pets e Serviços com controle de data/hora e status dinâmico.
+```sh
+dotnet run --project PetSystem --urls http://localhost:5212
+```
 
-Integridade de Dados: Uso de restrições nativas como NOT NULL, UNIQUE para controle de CPFs, e cláusulas CHECK para validação de campos.
+O ASP.NET Core serve o frontend em HTML, CSS e JavaScript e a API. O Entity Framework Core cria o SQLite local e os exemplos na primeira execução. Para começar vazio, acrescente `--Demo=false` no primeiro uso. As datas dos exemplos são definidas na criação do banco. Em dias vazios, use o botão que leva ao último dia com atendimentos.
 
-⚡ Recursos Avançados Implementados:
-Stored Procedures: Criação da procedure sp_AgendaDoDia para otimizar o tempo de resposta do sistema ao gerar o relatório diário de atendimentos para a equipe médica.
+O arquivo original `database` documenta a modelagem em SQL Server e contém comandos DROP TABLE. Ele não é executado pela aplicação. A versão de demonstração usa CPF opcional, serviço como texto e um único calendário. O esquema usa EnsureCreated, sem migrações incrementais.
 
-Consultas Avançadas: Uso de múltiplos INNER JOINs para consolidação e cruzamento de relatórios gerenciais.
+## Arquitetura
 
-🛠️ Como Executar o Script SQL
-Abra o SQL Server Management Studio (SSMS).
+O [frontend](PetSystem/wwwroot/app.js) usa JavaScript e envia JSON para os [controladores em C#](PetSystem/Controllers). O [Program.cs](PetSystem/Program.cs) reúne os arquivos estáticos e a API no mesmo servidor. O [modelo de dados](PetSystem/Clinica.cs) define as entidades, chaves e índices usados pelo EF Core.
 
-Crie um novo banco de dados ou execute o arquivo 01_estrutura_e_dados_iniciais.sql.
+O [controlador da agenda](PetSystem/Controllers/AgendaController.cs) aceita horários de meia em meia hora, das 08h às 17h30. Um índice único sobre dia e hora considera apenas registros cujo status difere de `Cancelado`. Assim, duas recepcionistas não conseguem ocupar a mesma vaga. Cancelar libera o horário e preserva o atendimento no histórico. Só uma reserva agendada pode mudar de status.
 
-Para testar a listagem automática da agenda, execute o comando:
+```mermaid
+erDiagram
+    Tutores ||--o{ Pets : acompanha
+    Pets ||--o{ Agenda : possui
+    Tutores {
+        int IdTutor PK
+        string Nome
+        string CPF UK
+        string Telefone
+    }
+    Pets {
+        int IdPet PK
+        int IdTutor FK
+        string Nome
+        string Especie
+        string Raca
+        string Sexo
+        decimal Peso
+    }
+    Agenda {
+        int Id PK
+        int IdPet FK
+        date Dia
+        time Hora
+        string Servico
+        string Status
+        string Observacoes
+    }
+```
 
-SQL
-EXEC sp_AgendaDoDia;
-📅 Próximos Passos (Roadmap)
-[x] Modelagem do Banco de Dados Relacional (SQL Server)
+## Testes
 
-[x] Criação de massa de dados para testes (INSERTs)
+Na raiz do repositório, com o SDK .NET 8 e o Node.js 20 ou superior, execute `node test.mjs`. O script compila o projeto, inicia a API em uma porta local livre e usa um SQLite temporário, removido ao final.
 
-[x] Implementação de Stored Procedure para a agenda do dia
+O [teste de integração](test.mjs) verifica vínculos entre tutores e pacientes, horários inválidos, reservas duplicadas, cancelamento, reutilização de vagas e bloqueio de alterações após a conclusão.
 
-[ ] Desenvolvimento das classes de Entidade em C# (Backend)
+## Telas
 
-[ ] Conexão do C# com o SQL Server (Camada de Acesso a Dado
+A recepção agenda uma vacinação para as 08h30. Ao tentar atender outro paciente no mesmo horário, recebe um aviso. Depois de concluir a primeira consulta, a equipe pode encontrá-la pelo filtro de status.
+
+![Formulário de agendamento](docs/reserva.png)
+![Conflito entre duas reservas](docs/conflito.png)
+![Agenda filtrada por atendimentos concluídos](docs/concluidos.png)
+
+## Limites
+
+Uso privado com dados fictícios. O sistema não tem autenticação, perfis de acesso ou prontuário. A agenda permite lançamentos retroativos. Para uma clínica com vários profissionais, inclua o profissional no índice da agenda e defina a duração de cada serviço.
+
+Fonte Manrope e ícones Lucide com licenças em wwwroot. Fotos de demonstração do Unsplash.
+- https://images.unsplash.com/photo-1513360371669-4adf3dd7dff8
+- https://images.unsplash.com/photo-1537151625747-768eb6cf92b2
+- https://images.unsplash.com/photo-1552053831-71594a27632d
+- https://images.unsplash.com/photo-1558788353-f76d92427f16
+- https://images.unsplash.com/photo-1573865526739-10659fec78a5
+- https://images.unsplash.com/photo-1583511655857-d19b40a7a54e
