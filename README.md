@@ -2,6 +2,8 @@
 
 Agenda de uma clínica veterinária com cadastro de tutores e pacientes. Uma pessoa pode ser responsável por vários animais. A recepção consulta o dia, registra uma reserva e acompanha o atendimento até a conclusão ou o cancelamento.
 
+[Demonstração em vídeo · 37 s](docs/demo.mp4) · [Telas](#telas) · [API](docs/API.md) · [Testes](#testes)
+
 ![Agenda da clínica](agenda.png)
 
 ## Execução local
@@ -16,21 +18,55 @@ O ASP.NET Core serve o frontend em HTML, CSS e JavaScript e a API. O Entity Fram
 
 O arquivo original `database` documenta a modelagem em SQL Server e contém comandos DROP TABLE. Ele não é executado pela aplicação. A versão de demonstração usa CPF opcional, serviço como texto e um único calendário. O esquema usa EnsureCreated, sem migrações incrementais.
 
-## Roteiro de demonstração
+## Arquitetura
 
-1. Crie um tutor com telefone fictício e cadastre um paciente vinculado a ele.
-2. Reserve uma consulta e tente marcar outro paciente na mesma data e hora.
-3. Abra a primeira reserva, cancele e reutilize a vaga. Conclua a nova consulta e filtre por status.
+O [frontend](PetSystem/wwwroot/app.js) usa JavaScript e envia JSON para os [controladores em C#](PetSystem/Controllers). O [Program.cs](PetSystem/Program.cs) reúne os arquivos estáticos e a API no mesmo servidor. O [modelo de dados](PetSystem/Clinica.cs) define as entidades, chaves e índices usados pelo EF Core.
 
-## Integridade e testes
+O [controlador da agenda](PetSystem/Controllers/AgendaController.cs) aceita horários de meia em meia hora, das 08h às 17h30. Um índice único sobre dia e hora considera apenas registros cujo status difere de `Cancelado`. Assim, duas recepcionistas não conseguem ocupar a mesma vaga. Cancelar libera o horário e preserva o atendimento no histórico. Só uma reserva agendada pode mudar de status.
 
-A agenda aceita um atendimento por intervalo de 30 minutos das 8h às 17h30, em horário de Brasília. O índice único de dia e hora exclui reservas canceladas. O PATCH em `/api/agenda/{id}` só altera atendimentos agendados. Chaves estrangeiras preservam os vínculos entre histórico, pacientes e tutores.
-
-Para testar, inicie outra instância com um **arquivo novo a cada execução**. O teste grava dados em uma data fixa. Em outro terminal, rode `node test.mjs` com Node 20 ou superior para validar vínculos, horários e mudanças de status.
-
-```sh
-dotnet run --project PetSystem --urls http://127.0.0.1:5312 --ConnectionStrings:Default="Data Source=teste.db;Foreign Keys=True"
+```mermaid
+erDiagram
+    Tutores ||--o{ Pets : acompanha
+    Pets ||--o{ Agenda : possui
+    Tutores {
+        int IdTutor PK
+        string Nome
+        string CPF UK
+        string Telefone
+    }
+    Pets {
+        int IdPet PK
+        int IdTutor FK
+        string Nome
+        string Especie
+        string Raca
+        string Sexo
+        decimal Peso
+    }
+    Agenda {
+        int Id PK
+        int IdPet FK
+        date Dia
+        time Hora
+        string Servico
+        string Status
+        string Observacoes
+    }
 ```
+
+## Testes
+
+Na raiz do repositório, com o SDK .NET 8 e o Node.js 20 ou superior, execute `node test.mjs`. O script compila o projeto, inicia a API em uma porta local livre e usa um SQLite temporário, removido ao final.
+
+O [teste de integração](test.mjs) verifica vínculos entre tutores e pacientes, horários inválidos, reservas duplicadas, cancelamento, reutilização de vagas e bloqueio de alterações após a conclusão.
+
+## Telas
+
+A recepção agenda uma vacinação para as 08h30. Ao tentar atender outro paciente no mesmo horário, recebe um aviso. Depois de concluir a primeira consulta, a equipe pode encontrá-la pelo filtro de status.
+
+![Formulário de agendamento](docs/reserva.png)
+![Conflito entre duas reservas](docs/conflito.png)
+![Agenda filtrada por atendimentos concluídos](docs/concluidos.png)
 
 ## Limites
 
